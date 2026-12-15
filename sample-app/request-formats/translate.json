@@ -1,0 +1,58 @@
+{
+  "text": {
+    "type": "textarea",
+    "title": "原文",
+    "required": true,
+    "max_length": 4000
+  },
+  "target": {
+    "type": "select",
+    "title": "翻訳先の言語",
+    "required": true,
+    "default_value": "英語",
+    "items": [
+      {
+        "title": "英語",
+        "value": "英語"
+      },
+      {
+        "title": "日本語",
+        "value": "日本語"
+      },
+      {
+        "title": "中国語（簡体字）",
+        "value": "中国語（簡体字）"
+      },
+      {
+        "title": "韓国語",
+        "value": "韓国語"
+      },
+      {
+        "title": "ベトナム語",
+        "value": "ベトナム語"
+      },
+      {
+        "title": "ポルトガル語",
+        "value": "ポルトガル語"
+      }
+    ]
+  },
+  "options": {
+    "type": "checkbox",
+    "title": "オプション",
+    "items": [
+      {
+        "title": "公的な文体にする",
+        "value": "formal"
+      },
+      {
+        "title": "固有名詞を残す",
+        "value": "keep_terms"
+      },
+      {
+        "title": "訳注を付ける",
+        "value": "notes"
+      }
+    ]
+  }
+}

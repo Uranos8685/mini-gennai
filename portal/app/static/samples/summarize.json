@@ -1,0 +1,47 @@
+{
+  "instruction": {
+    "type": "textarea",
+    "title": "指示",
+    "desc": "何をしてほしいかを書いてください。空欄なら要約します。",
+    "max_length": 2000
+  },
+  "text": {
+    "type": "textarea",
+    "title": "本文",
+    "desc": "要約したい文章を貼り付けてください。ファイルでも構いません。",
+    "max_length": 20000
+  },
+  "files": {
+    "type": "file",
+    "title": "テキストファイル",
+    "desc": "UTF-8 か Shift_JIS のテキスト（.txt .md .csv）",
+    "accept": ".txt,.md,.csv,text/plain,text/markdown,text/csv",
+    "multiple": true,
+    "max_size": "2MB",
+    "max_file_count": 5
+  },
+  "style": {
+    "type": "radio",
+    "title": "まとめ方",
+    "default_value": "bullets",
+    "items": [
+      {
+        "title": "箇条書き",
+        "value": "bullets"
+      },
+      {
+        "title": "文章",
+        "value": "paragraph"
+      },
+      {
+        "title": "表",
+        "value": "table"
+      }
+    ]
+  },
+  "conversation_history": {
+    "type": "textarea",
+    "title": "会話履歴",
+    "desc": "このキーがあると「会話を続ける」ボタンが出ます（画面には表示されません）"
+  }
+}

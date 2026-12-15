@@ -1,0 +1,39 @@
+{
+  "text": {
+    "type": "textarea",
+    "title": "元の文章",
+    "required": true,
+    "max_length": 3000
+  },
+  "tone": {
+    "type": "radio",
+    "title": "書き方",
+    "required": true,
+    "default_value": "公用文",
+    "items": [
+      {
+        "title": "公用文",
+        "value": "公用文"
+      },
+      {
+        "title": "やさしい日本語",
+        "value": "やさしい日本語"
+      },
+      {
+        "title": "丁寧なメール",
+        "value": "丁寧なメール"
+      }
+    ]
+  },
+  "chars": {
+    "type": "number",
+    "title": "字数の目安",
+    "min": 50,
+    "max": 2000,
+    "default_value": 300
+  },
+  "system_prompt": {
+    "type": "hidden",
+    "default_value": "あなたは文章を書き直す専門家です。ユーザーの文章を「{{tone}}」の書き方で、{{chars}}字程度に書き直してください。意味は変えず、書き直した文章だけを出力してください。"
+  }
+}

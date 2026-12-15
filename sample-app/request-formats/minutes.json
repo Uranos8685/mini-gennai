@@ -1,0 +1,34 @@
+{
+  "title": {
+    "type": "text",
+    "title": "会議名",
+    "max_length": 100
+  },
+  "transcript": {
+    "type": "textarea",
+    "title": "文字起こし",
+    "desc": "ファイルでも構いません。"
+  },
+  "files": {
+    "type": "file",
+    "title": "文字起こしのファイル",
+    "accept": ".txt,.md,.vtt,.srt,text/plain",
+    "max_size": "5MB"
+  },
+  "detail": {
+    "type": "select",
+    "title": "まとめ方",
+    "required": true,
+    "default_value": "normal",
+    "items": [
+      {
+        "title": "ふつう",
+        "value": "normal"
+      },
+      {
+        "title": "短く",
+        "value": "short"
+      }
+    ]
+  }
+}

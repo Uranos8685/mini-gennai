@@ -1,0 +1,24 @@
+# ミニ源内：ポータル（画面）とサンプルAIアプリ
+# 使い方は README.md を参照。設定は .env（.env.example をコピー）に書きます。
+services:
+  portal:
+    build: ./portal
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${PORTAL_PORT:-8300}:8000"
+    volumes:
+      - ./data:/data          # 登録したAIアプリと実行履歴（SQLite）
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Linux でも、この PC の Ollama を呼べるように
+
+  sample-app:
+    build: ./sample-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_API_KEY: ${SAMPLE_APP_API_KEY:?.env に SAMPLE_APP_API_KEY を設定してください}
+    ports:
+      - "${SAMPLE_APP_PORT:-8301}:8000"   # LAN の他の端末から直接試すため。不要なら消してよい
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
