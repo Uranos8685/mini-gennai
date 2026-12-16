@@ -210,9 +210,34 @@ async function showApp(id) {
   const result = h('div');
   const history = h('ul', { class: 'history' });
   const status = h('div');
-  let continueFrom = null;
+  let continueFrom = null;   // 「会話を続ける」で続ける元の実行
+  let activeSession = null;  // 続けて質問している会話の sessionId
   const runBtn = h('button', { type: 'submit' }, '実行');
+  const contBanner = h('div');
+  form.prepend(contBanner);
   form.append(h('div', { class: 'row' }, runBtn, status));
+
+  // 質問を書く欄（最初のテキスト入力）
+  const mainField = () => [...form.querySelectorAll('textarea, input[type=text]')]
+    .find(el => !el.closest('[hidden]') && !el.hidden && el.offsetParent !== null);
+
+  function setContinue(run, { focus = true } = {}) {
+    continueFrom = run;
+    const q = String(run.inputs?.question ?? run.inputs?.instruction ?? run.inputs?.text ?? '').slice(0, 40);
+    contBanner.replaceChildren(h('div', { class: 'note ok row' },
+      h('span', {}, `前の答え${q ? `（「${q}」）` : ''}に続けて質問します。前のやりとりも一緒に送ります。`),
+      h('button', { class: 'sub', type: 'button', onclick: clearContinue }, '新しい質問にする')));
+    runBtn.textContent = '続けて質問';
+    const el = mainField();
+    if (el) { el.value = ''; if (focus) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
+  }
+
+  function clearContinue() {
+    continueFrom = null;
+    activeSession = null;
+    contBanner.replaceChildren();
+    runBtn.textContent = '実行';
+  }
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -228,6 +253,7 @@ async function showApp(id) {
         { input: JSON.stringify(prev.inputs), output: prev.result?.outputs ?? '', createdDate: String(Math.round(prev.created_at * 1000)) },
       ];
       sessionId = prev.session_id || crypto.randomUUID();
+      activeSession = sessionId;
     }
     runBtn.disabled = true;
     status.replaceChildren(h('span', { class: 'muted' }, '実行しています…'));
@@ -242,6 +268,11 @@ async function showApp(id) {
 
   function renderRun(run) {
     clearTimeout(pollTimer);
+    // 続けて質問した答えが返ったら、次の質問はその答えに続ける（3回目以降も話がつながるように）
+    if (canContinue && run.status === 'COMPLETED' && activeSession && run.session_id === activeSession
+        && continueFrom?.id !== run.id) {
+      setContinue(run, { focus: false });
+    }
     const r = run.result || {};
     const artifacts = (r.artifacts || []).filter(a => a && (a.content || a.contents));
     result.replaceChildren(h('div', { class: 'card' },
@@ -263,11 +294,8 @@ async function showApp(id) {
           a.contents && !a.content ? h('span', { class: 'desc' }, '「contents」で返っています。源内の画面は「content」を読みます（保存時は両方受け付けます）。') : null);
       })) : null,
       run.status === 'COMPLETED' && canContinue
-        ? h('button', { class: 'sub', type: 'button', onclick: () => {
-            continueFrom = run;
-            status.replaceChildren(h('span', { class: 'note ok' }, 'この結果に続けて送ります。入力して「実行」を押してください。'));
-            form.scrollIntoView({ behavior: 'smooth' });
-          } }, '会話を続ける') : null,
+        ? h('button', { class: 'sub', type: 'button', onclick: () => setContinue(run) },
+            continueFrom?.id === run.id ? '続けて質問しています' : '会話を続ける') : null,
       h('details', {}, h('summary', {}, '送ったJSON'), h('pre', { class: 'json' }, JSON.stringify(shorten({ inputs: run.inputs }), null, 2))),
       h('details', {}, h('summary', {}, '受け取ったJSON'), h('pre', { class: 'json' }, JSON.stringify(shorten(run.result), null, 2))),
     ));
