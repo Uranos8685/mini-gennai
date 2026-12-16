@@ -69,14 +69,19 @@ async def chat(
     system: str | None = None,
     provider: str | None = None,
     model: str | None = None,
+    think: bool | None = None,
 ) -> str:
-    """messages: [{"role": "user"|"assistant", "content": "..."}]。応答のテキストを返す。"""
+    """messages: [{"role": "user"|"assistant", "content": "..."}]。応答のテキストを返す。
+
+    think を True/False で渡すと、この呼び出しだけ OLLAMA_THINK より優先する（Ollama のときだけ）。
+    検索語を作るなど、考えなくてよい短い処理を速くするために使う。
+    """
     s = settings()
     provider = (provider or s["provider"]).lower()
     try:
         async with httpx.AsyncClient(timeout=s["timeout"]) as client:
             if provider == "ollama":
-                return await _ollama(client, s, messages, system, model or s["ollama_model"])
+                return await _ollama(client, s, messages, system, model or s["ollama_model"], think)
             if provider == "gemini":
                 return await _gemini(client, messages, system, model or s["gemini_model"])
     except httpx.HTTPStatusError as e:
@@ -86,7 +91,7 @@ async def chat(
     raise LLMError(f"不明なプロバイダです: {provider}")
 
 
-async def _ollama(client, s, messages, system, model) -> str:
+async def _ollama(client, s, messages, system, model, think_override: bool | None = None) -> str:
     msgs = ([{"role": "system", "content": system}] if system else []) + messages
     body: dict[str, Any] = {"model": model, "messages": msgs, "stream": False, "keep_alive": s["ollama_keep_alive"]}
     think = s["ollama_think"]
@@ -94,6 +99,8 @@ async def _ollama(client, s, messages, system, model) -> str:
         body["think"] = think == "true"
     elif think in ("low", "medium", "high"):
         body["think"] = think
+    if think_override is not None:
+        body["think"] = think_override
     r = await client.post(f"{s['ollama_base_url']}/api/chat", json=body)
     r.raise_for_status()
     return r.json()["message"]["content"]

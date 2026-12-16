@@ -22,3 +22,12 @@ services:
       - "${SAMPLE_APP_PORT:-8301}:8000"   # LAN の他の端末から直接試すため。不要なら消してよい
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  # ウェブ検索アプリ（websearch）が使う検索エンジン。外には公開せず、sample-app からだけ使う
+  searxng:
+    image: searxng/searxng:latest
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?.env に SEARXNG_SECRET を設定してください（start-mini-gennai.ps1 が自動で作ります）}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro

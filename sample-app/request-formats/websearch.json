@@ -1,0 +1,38 @@
+{
+  "question": {
+    "type": "textarea",
+    "title": "質問",
+    "required": true,
+    "max_length": 500,
+    "desc": "例：今年の確定申告の期限はいつ？"
+  },
+  "time_range": {
+    "type": "select",
+    "title": "ページの新しさ",
+    "required": true,
+    "default_value": "any",
+    "items": [
+      {
+        "title": "指定しない",
+        "value": "any"
+      },
+      {
+        "title": "1年以内",
+        "value": "year"
+      },
+      {
+        "title": "1か月以内",
+        "value": "month"
+      },
+      {
+        "title": "1日以内",
+        "value": "day"
+      }
+    ]
+  },
+  "conversation_history": {
+    "type": "textarea",
+    "title": "会話履歴",
+    "desc": "このキーがあると「会話を続ける」ボタンが出ます（画面には表示されません）"
+  }
+}

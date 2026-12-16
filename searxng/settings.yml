@@ -1,0 +1,22 @@
+# ミニ源内のウェブ検索アプリ（sample-app）が使う SearXNG の設定。
+# 既定の設定を読み込んだうえで、ここに書いた項目だけを変えます。
+# 秘密鍵は .env の SEARXNG_SECRET から渡します（start-mini-gennai.ps1 が自動で作ります）。
+use_default_settings: true
+
+general:
+  instance_name: "mini-gennai search"
+
+server:
+  # コンテナの外には公開しない（docker-compose.yml で ports を書いていない）ので、
+  # 回数制限やボット判定は使わない
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+search:
+  safe_search: 1
+  default_lang: "ja"
+  # sample-app が JSON で結果を受け取るため。既定は html だけで、json は 403 になる
+  formats:
+    - html
+    - json

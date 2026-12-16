@@ -85,13 +85,16 @@ def prepare(a: AppDef, inputs: dict[str, Any]) -> tuple[str, list[dict[str, str]
         raise HTTPException(400, detail=str(e))
 
 
-async def generate(system: str, messages: list[dict[str, str]], inputs: dict[str, Any]) -> str:
+async def generate(a: AppDef, system: str, messages: list[dict[str, str]], inputs: dict[str, Any],
+                   progress=lambda _msg: None) -> str:
     # 開発用：hidden 項目 _simulate で遅延やエラーを再現できます
     sim = inputs.get("_simulate")
     if sim == "error":
         raise llm.LLMError("_simulate=error によるテスト用のエラーです。")
     if isinstance(sim, (int, float)) and not isinstance(sim, bool) and sim > 0:
         await asyncio.sleep(min(float(sim), 600))
+    if a.run:   # 検索などの処理を挟むアプリ
+        return await a.run(inputs, progress)
     return await llm.chat(messages, system=system)
 
 
@@ -102,7 +105,7 @@ async def invoke_app(a: AppDef, request: Request, x_api_key: str | None):
     inputs = await read_inputs(request)
     system, messages = prepare(a, inputs)
     try:
-        text = await generate(system, messages, inputs)
+        text = await generate(a, system, messages, inputs)
     except llm.LLMError as e:
         raise HTTPException(502, detail=str(e))
     return {"outputs": text}
@@ -115,14 +118,22 @@ async def invoke(app_id: str, request: Request, x_api_key: str | None = Header(N
 
 # ---------- 非同期 ----------
 
-async def worker(job_id: str, system: str, messages: list[dict[str, str]], inputs: dict[str, Any]) -> None:
+async def worker(a: AppDef, job_id: str, system: str, messages: list[dict[str, str]], inputs: dict[str, Any]) -> None:
     job = JOBS[job_id]
     job.update(status="IN_PROGRESS", progress="生成AIに問い合わせています…", updated_at=now())
+
+    def progress(msg: str) -> None:
+        job.update(progress=msg, updated_at=now())
+
     try:
-        text = await generate(system, messages, inputs)
+        text = await generate(a, system, messages, inputs, progress)
     except llm.LLMError as e:
         job.update(status="ERROR", updated_at=now(),
                    error={"message": "処理中にエラーが発生しました。", "details": str(e)})
+        return
+    except Exception as e:  # 思わぬ失敗でも、IN_PROGRESS のまま残さない
+        job.update(status="ERROR", updated_at=now(),
+                   error={"message": "処理中に思わぬエラーが発生しました。", "details": repr(e)[:300]})
         return
     job.update(status="COMPLETED", progress="完了しました。", outputs=text, updated_at=now())
     # 開発用：hidden 項目 _artifact が真なら、結果を成果物（ファイル）としても返す。
@@ -140,7 +151,7 @@ async def accept(a: AppDef, request: Request, background: BackgroundTasks, x_api
     job_id = str(uuid.uuid4())
     JOBS[job_id] = {"request_id": job_id, "status": "PENDING", "progress": "受け付けました。",
                     "created_at": now(), "updated_at": now()}
-    background.add_task(worker, job_id, system, messages, inputs)
+    background.add_task(worker, a, job_id, system, messages, inputs)
     # status_url は同じオリジンの相対パスにする（源内はそれ以外を拒否します）
     return JSONResponse(status_code=202, content={
         "outputs": "リクエストを受け付けました", "request_id": job_id,

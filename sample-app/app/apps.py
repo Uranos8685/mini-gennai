@@ -6,6 +6,8 @@
   request_format               源内の登録画面に貼る「リクエスト形式」（入力フォームの定義）
   mode                         "sync"（29秒以内に返す）か "async"（受付だけして、あとで結果を返す）
   build(inputs)                受け取った inputs から、生成AIに渡す (system, messages) を作る関数
+  run(inputs, progress)        （任意）検索など、生成AIを呼ぶ前後に別の処理が要るときの async 関数。
+                               あれば build のかわりにこれが結果の文字列を返す（build は入力の確認にだけ使う）
 
 新しいアプリを足すときは、このファイルに AppDef を1つ追加するだけです。
 エンドポイントは main.py が自動で作ります（/apps/<id>/invoke、/apps/<id>/requests/）。
@@ -14,8 +16,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 
+from . import llm
 from .inputs import InputError, file_texts, history_messages, limit, text_of
 
 Messages = list[dict[str, str]]
@@ -30,6 +33,7 @@ class AppDef:
     mode: str  # "sync" または "async"
     request_format: dict[str, Any]
     build: Callable[[dict[str, Any]], tuple[str, Messages]]
+    run: Callable[[dict[str, Any], Callable[[str], None]], Awaitable[str]] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -191,4 +195,48 @@ MINUTES = AppDef(
 )
 
 
-APPS: dict[str, AppDef] = {a.id: a for a in (SUMMARIZE, TRANSLATE, REWRITE, MINUTES)}
+# ---------------------------------------------------------------------------
+# 5. ウェブ検索して答える（非同期）：生成AIの前に別の処理（検索）をする例
+# ---------------------------------------------------------------------------
+
+def build_websearch(inputs: dict[str, Any]) -> tuple[str, Messages]:
+    question = text_of(inputs, "question")
+    if not question:
+        raise InputError("質問を書いてください。")
+    if len(question) > 500:
+        raise InputError("質問は500字以内にしてください。")
+    return "", [{"role": "user", "content": question}]   # 入力の確認だけ。実際の処理は run_websearch
+
+
+async def run_websearch(inputs: dict[str, Any], progress: Callable[[str], None]) -> str:
+    from . import websearch
+    try:
+        return await websearch.answer(text_of(inputs, "question"), text_of(inputs, "time_range"), progress,
+                                      history_messages(inputs, "question"))
+    except websearch.SearchError as e:
+        raise llm.LLMError(str(e)) from e
+
+
+WEBSEARCH = AppDef(
+    id="websearch",
+    name="ウェブ検索して答える",
+    description="質問の答えをウェブで検索し、見つけたページの内容をもとに答えます。根拠にしたページの一覧も付けます。",
+    howto=("質問を書いて「実行」を押します。検索とページの読み込みをするので、結果が出るまで1分ほどかかります。"
+           "結果の「会話を続ける」から、前の答えを踏まえて続けて質問できます。"
+           "質問の文はそのまま外部の検索エンジンに送られるので、個人情報や秘密は書かないでください。"),
+    mode="async",
+    request_format={
+        "question": {"type": "textarea", "title": "質問", "required": True, "max_length": 500,
+                     "desc": "例：今年の確定申告の期限はいつ？"},
+        "time_range": {"type": "select", "title": "ページの新しさ", "required": True, "default_value": "any", "items": [
+            {"title": "指定しない", "value": "any"}, {"title": "1年以内", "value": "year"},
+            {"title": "1か月以内", "value": "month"}, {"title": "1日以内", "value": "day"}]},
+        "conversation_history": {"type": "textarea", "title": "会話履歴",
+                                 "desc": "このキーがあると「会話を続ける」ボタンが出ます（画面には表示されません）"},
+    },
+    build=build_websearch,
+    run=run_websearch,
+)
+
+
+APPS: dict[str, AppDef] = {a.id: a for a in (SUMMARIZE, TRANSLATE, REWRITE, MINUTES, WEBSEARCH)}

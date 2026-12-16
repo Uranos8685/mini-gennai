@@ -24,6 +24,17 @@ if (-not (Get-EnvValue 'SAMPLE_APP_API_KEY' '')) {
     Write-Host '.env の SAMPLE_APP_API_KEY が空です。長いランダムな文字列を書いてください。' -ForegroundColor Red
     exit 1
 }
+# ウェブ検索（SearXNG）の秘密鍵。空なら作って .env に書く（ほかの人に教える必要はない値）
+if (-not (Get-EnvValue 'SEARXNG_SECRET' '')) {
+    $bytes = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $secret = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    $envPath = Join-Path $PSScriptRoot '.env'
+    $lines = @(Get-Content $envPath -Encoding UTF8 | Where-Object { $_ -notmatch '^\s*SEARXNG_SECRET\s*=' })
+    $lines += "SEARXNG_SECRET=$secret"
+    [IO.File]::WriteAllText($envPath, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
+    Write-Host '.env に SEARXNG_SECRET を作りました。'
+}
 $portalPort = Get-EnvValue 'PORTAL_PORT' '8300'
 $samplePort = Get-EnvValue 'SAMPLE_APP_PORT' '8301'
 

@@ -32,3 +32,7 @@ genai-web のうち Amazon Software License のファイルは、使っていま
 画面では、次のライブラリを CDN（jsDelivr）から読み込みます。
   marked     MIT License
   DOMPurify  Apache License 2.0 または Mozilla Public License 2.0
+
+ウェブ検索アプリは、SearXNG（GNU Affero General Public License v3.0）の公式 Docker イメージ
+（searxng/searxng）を起動時にダウンロードして使います。SearXNG のソースコードは
+このリポジトリに含めていません（searxng/settings.yml は、ミニ源内用の設定ファイルです）。

@@ -3,7 +3,7 @@
 デジタル庁の生成AI基盤「源内」の、**AIアプリを登録してフォームから呼び出す部分**を、家のPCで動くように小さく作り直したものです。源内向けのAIアプリを、ほぼ0円で作って試せます。
 
 - 生成AIは **Ollama**（ローカルLLM。別のPCのGPUも使えます）と **Gemini API** を切り替えられます
-- **AIアプリを4つ組み込んであります**。最初に起動したとき、ポータルに自動で登録されます
+- **AIアプリを5つ組み込んであります**（ウェブ検索して答えるものも含みます）。最初に起動したとき、ポータルに自動で登録されます
 - AIアプリのやりとり（送ったJSONと受け取ったJSON）を画面で確かめられます
 
 > ミニ源内は個人の試作で、デジタル庁とは関係ありません。源内の公開ドキュメントとソースコード（[genai-web](https://github.com/digital-go-jp/genai-web)、[genai-ai-api](https://github.com/digital-go-jp/genai-ai-api)）を読んで、AIアプリの呼び出し方を真似したものです。**ログイン機能がないので、家のLANの中だけで使ってください。**
@@ -15,7 +15,8 @@
                 │
                 └──> サンプルAIアプリ集（:8301）  源内のAIアプリAPI仕様どおりのREST API
                          │
-                         └──> 生成AI：Ollama（:11434）か Gemini API
+                         ├──> 生成AI：Ollama（:11434）か Gemini API
+                         └──> SearXNG（検索エンジン。外には公開しない）──> インターネット
 ```
 
 | フォルダー | 中身 |
@@ -23,6 +24,7 @@
 | `portal/` | ポータル（FastAPI ＋ 素のJavaScript） |
 | `sample-app/` | サンプルAIアプリ集（FastAPI）。アプリの中身は `sample-app/app/apps.py` |
 | `sample-app/request-formats/` | 各アプリの「リクエスト形式」。本物の源内に登録するときに貼るJSON |
+| `searxng/` | ウェブ検索アプリが使う SearXNG の設定 |
 
 ## 組み込みのAIアプリ
 
@@ -32,6 +34,9 @@
 | 翻訳 | 同期 | セレクトボックス、チェックボックス（カンマ区切りで届く） |
 | 文章の書き直し | 同期 | 数値、ラジオボタン、hidden のシステムプロンプト（`{{tone}}` の置き換え） |
 | 議事録の作成 | 非同期 | 長い文章、ファイル。受付のあと、状態を確かめて結果を受け取る |
+| ウェブ検索して答える | 非同期 | 検索して上位のページを読み、その内容だけを根拠に答える。出典の一覧はプログラムが付ける。処理の途中経過（progress）も返す |
+
+ウェブ検索して答えるアプリは、質問をそのまま外部の検索エンジン（SearXNG がまとめて問い合わせる Google、Bing、DuckDuckGo など）に送ります。個人情報や秘密は書かないでください。ページを読みに行くのはインターネット上のアドレスだけで、LAN内の機器（ルーター、NASなど）には行きません。
 
 ## 必要なもの
 
@@ -71,6 +76,7 @@
 
 ```sh
 cp .env.example .env      # 編集してから
+echo "SEARXNG_SECRET=$(openssl rand -hex 32)" >> .env   # ウェブ検索用の秘密鍵（初回だけ）
 docker compose up -d --build
 ```
 
@@ -104,7 +110,7 @@ Ollama のPCの電源が切れていると使えません。そのときは `.en
 
 ## 4. 使ってみる
 
-1. トップに、組み込みの4つのAIアプリが並びます。開いて入力し、「実行」を押します。
+1. トップに、組み込みの5つのAIアプリが並びます。開いて入力し、「実行」を押します。
 2. 結果の下の「送ったJSON」「受け取ったJSON」で、源内とAIアプリの間のやりとりを確かめられます。
 3. 「チャット」では、Ollama と Gemini、モデルをその場で切り替えられます。
 
@@ -135,8 +141,10 @@ KEIGO = AppDef(
     build=build_keigo,                  # 入力から、生成AIへの (システムプロンプト, 会話) を作る
 )
 
-APPS = {a.id: a for a in (SUMMARIZE, TRANSLATE, REWRITE, MINUTES, KEIGO)}
+APPS = {a.id: a for a in (SUMMARIZE, TRANSLATE, REWRITE, MINUTES, WEBSEARCH, KEIGO)}
 ```
+
+検索のように、生成AIを呼ぶ前に別の処理が要るアプリは、`AppDef` に `run=`（`async def run(inputs, progress) -> str`）を渡します。`run` があれば、`build` は入力の確認にだけ使われます。例は `WEBSEARCH` と `sample-app/app/websearch.py` です。
 
 ### 別の言語やサーバーで作る
 
