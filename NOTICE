@@ -36,3 +36,6 @@ genai-web のうち Amazon Software License のファイルは、使っていま
 ウェブ検索アプリは、SearXNG（GNU Affero General Public License v3.0）の公式 Docker イメージ
 （searxng/searxng）を起動時にダウンロードして使います。SearXNG のソースコードは
 このリポジトリに含めていません（searxng/settings.yml は、ミニ源内用の設定ファイルです）。
+
+アイコン（portal/app/static/apple-touch-icon.png）の「源」の字は、Noto Sans JP Bold
+（SIL Open Font License 1.1）で描いた画像です。フォントのファイルは含めていません。
