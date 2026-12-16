@@ -202,6 +202,16 @@ async function showHome() {
 
 // ---------- 画面：AIアプリの実行 ----------
 
+// 会話を区別するID。crypto.randomUUID は HTTPS か localhost でしか使えないので、
+// LAN の http://（IPアドレス）で開いたときは getRandomValues で作る
+function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const x = [...b].map(v => v.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+
 async function showApp(id) {
   const app = await api(`/api/apps/${id}`);
   const format = app.request_format;
@@ -239,8 +249,13 @@ async function showApp(id) {
     runBtn.textContent = '実行';
   }
 
-  form.addEventListener('submit', async (ev) => {
+  form.addEventListener('submit', (ev) => {
     ev.preventDefault();
+    // ここで思わぬエラーが起きても、何も起きないように見えないよう画面に出す
+    submitRun().catch(e => { runBtn.disabled = false; status.replaceChildren(fail(e)); });
+  });
+
+  async function submitRun() {
     const { data, files, errors } = await collectInputs(form, format, app.system_prompt_key || 'system_prompt');
     if (errors.length) { status.replaceChildren(h('div', { class: 'note err' }, errors.join('\n'))); return; }
     const inputs = { ...data };
@@ -252,7 +267,7 @@ async function showApp(id) {
         ...(prev.inputs?.conversation_histories ?? []),
         { input: JSON.stringify(prev.inputs), output: prev.result?.outputs ?? '', createdDate: String(Math.round(prev.created_at * 1000)) },
       ];
-      sessionId = prev.session_id || crypto.randomUUID();
+      sessionId = prev.session_id || newId();
       activeSession = sessionId;
     }
     runBtn.disabled = true;
@@ -264,7 +279,7 @@ async function showApp(id) {
       loadHistory();
     } catch (e) { status.replaceChildren(fail(e)); }
     finally { runBtn.disabled = false; }
-  });
+  }
 
   function renderRun(run) {
     clearTimeout(pollTimer);
