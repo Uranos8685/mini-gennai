@@ -9,6 +9,8 @@ sample-app/app/llm.py と同じ内容です。片方を直したら、もう片�
   OLLAMA_BASE_URL  既定 http://host.docker.internal:11434（Docker を動かしている PC の Ollama）
   OLLAMA_MODEL     既定 gemma4:e2b
   OLLAMA_KEEP_ALIVE  モデルをメモリに残す時間。既定 30m（初回の読み込み待ちを減らす）
+  OLLAMA_THINK     考える処理（thinking）の指定。false で止める（速くなる）。true / low / medium / high も可。
+                   空ならモデルの既定のまま
   LLM_TIMEOUT      秒。既定 300
 """
 
@@ -34,6 +36,7 @@ def settings() -> dict[str, Any]:
         "ollama_base_url": os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434").rstrip("/"),
         "ollama_model": os.getenv("OLLAMA_MODEL", "gemma4:e2b"),
         "ollama_keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "30m"),
+        "ollama_think": os.getenv("OLLAMA_THINK", "").strip().lower(),
         "timeout": float(os.getenv("LLM_TIMEOUT", "300")),
     }
 
@@ -85,10 +88,13 @@ async def chat(
 
 async def _ollama(client, s, messages, system, model) -> str:
     msgs = ([{"role": "system", "content": system}] if system else []) + messages
-    r = await client.post(
-        f"{s['ollama_base_url']}/api/chat",
-        json={"model": model, "messages": msgs, "stream": False, "keep_alive": s["ollama_keep_alive"]},
-    )
+    body: dict[str, Any] = {"model": model, "messages": msgs, "stream": False, "keep_alive": s["ollama_keep_alive"]}
+    think = s["ollama_think"]
+    if think in ("true", "false"):
+        body["think"] = think == "true"
+    elif think in ("low", "medium", "high"):
+        body["think"] = think
+    r = await client.post(f"{s['ollama_base_url']}/api/chat", json=body)
     r.raise_for_status()
     return r.json()["message"]["content"]
 

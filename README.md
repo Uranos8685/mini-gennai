@@ -47,6 +47,7 @@
 - `SAMPLE_APP_API_KEY`：長いランダムな文字列（必須）
 - `OLLAMA_BASE_URL`：Ollama の場所。同じPCならそのまま。別のPCなら `http://（そのPCのIPアドレス）:11434`
 - `GEMINI_API_KEY`：Gemini を使うときだけ。キーはご自身で書いてください
+- `OLLAMA_THINK`：考えてから答えるモデル（gemma4:26b など）で、考える処理を止めるなら `false`。速くなりますが、書き直しなどで読み違いが増えることがあります。考えさせると29秒を超えやすいので、そのときはAIアプリを非同期（`/apps/{id}/requests/`）で登録してください
 
 ## 2. 起動する
 
