@@ -25,6 +25,7 @@
 | `sample-app/` | サンプルAIアプリ集（FastAPI）。アプリの中身は `sample-app/app/apps.py` |
 | `sample-app/request-formats/` | 各アプリの「リクエスト形式」。本物の源内に登録するときに貼るJSON |
 | `searxng/` | ウェブ検索アプリが使う SearXNG の設定 |
+| `scripts/` | Mac、Linux の起動スクリプトが使う共通の関数 |
 
 ## 組み込みのAIアプリ
 
@@ -47,7 +48,7 @@
 
 ## 1. 設定ファイルを作る
 
-`.env.example` を `.env` という名前でコピーして、次を書きます。
+`.env.example` を `.env` という名前でコピーして、次を書きます。Mac と Linux では、起動スクリプトが `.env` を作り、`SAMPLE_APP_API_KEY` も自動で作ります。
 
 - `SAMPLE_APP_API_KEY`：長いランダムな文字列（必須）
 - `OLLAMA_BASE_URL`：Ollama の場所。同じPCならそのまま。別のPCなら `http://（そのPCのIPアドレス）:11434`
@@ -72,12 +73,30 @@
    powershell -ExecutionPolicy Bypass -File .\start-mini-gennai.ps1
    ```
 
-### Mac、Linux
+### Mac
+
+1. ターミナルで、このフォルダーに移動して次を実行します。`.env` を作り（`SAMPLE_APP_API_KEY` とウェブ検索の秘密鍵は自動で作ります）、Ollama の疎通を確かめ、Docker Desktop がなければ Homebrew で入れます。Homebrew がないときは、[Docker Desktop](https://www.docker.com/products/docker-desktop/) を自分で入れてから、もう一度実行します。
+
+   ```sh
+   bash ./setup-mac.sh
+   ```
+
+   別のPCの Ollama を使うときは `bash ./setup-mac.sh http://192.168.1.20:11434` のように付けると、`.env` の `OLLAMA_BASE_URL` に書きます。Gemini を使うときは、`.env` の `GEMINI_API_KEY` をご自身で書きます。
+2. Docker Desktop を起動して利用条件を確認し、Settings → General で「Start Docker Desktop when you sign in to your computer」をオンにします。同じ Mac で Ollama も動かすなら、Settings → Resources → Memory を4GBくらいにして、残りを Ollama のモデルに回します。
+3. 次を実行します。中身を書き換えたあとに作り直すときも、これを実行します。
+
+   ```sh
+   bash ./start-mini-gennai.sh
+   ```
+
+Mac のファイアウォールをオンにしているときは、最初の起動で受け入れるかを聞かれるので、許可します。
+
+### Linux
+
+Docker Engine と Compose を入れてから、次を実行します。`.env` がなければ `.env.example` から作り、APIキーと秘密鍵も自動で作ります。
 
 ```sh
-cp .env.example .env      # 編集してから
-echo "SEARXNG_SECRET=$(openssl rand -hex 32)" >> .env   # ウェブ検索用の秘密鍵（初回だけ）
-docker compose up -d --build
+bash ./start-mini-gennai.sh
 ```
 
 ブラウザで `http://localhost:8300` を開きます。LANの他のPCからは `http://（このPCのIPアドレス）:8300` です。
@@ -120,7 +139,7 @@ Ollama のPCの電源が切れていると使えません。そのときは `.en
 
 ### いちばん簡単な方法：apps.py に1つ足す
 
-`sample-app/app/apps.py` に `AppDef` を1つ足して、`start-mini-gennai.ps1`（Mac、Linux は `docker compose up -d --build`）を実行し直すと、ポータルに自動で登録されます。決めることは4つです。
+`sample-app/app/apps.py` に `AppDef` を1つ足して、`start-mini-gennai.ps1`（Mac、Linux は `start-mini-gennai.sh`）を実行し直すと、ポータルに自動で登録されます。決めることは4つです。
 
 ```python
 def build_keigo(inputs):
